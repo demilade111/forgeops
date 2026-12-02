@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { Service } from "@/features/projects";
 import { servicesApi } from "@/features/services/api/services.api";
+import { SchedulePicker } from "@/features/services/components/SchedulePicker";
 import { useRequest } from "@/hooks/useRequest";
 import { cn } from "@/lib/utils";
 
@@ -60,8 +61,11 @@ function Saved({ show }: { show: boolean }) {
 export function ServiceSettings({ service, onSaved }: { service: Service; onSaved: () => void }) {
   const [branch, setBranch] = useState(service.branch);
   const [root, setRoot] = useState(service.sourceDirectory);
-  const [port, setPort] = useState(String(service.port));
+  const web = service.type === "web";
+  const [port, setPort] = useState(String(service.port ?? ""));
   const [healthPath, setHealthPath] = useState(service.healthCheckPath);
+  const job = service.type === "job";
+  const [schedule, setSchedule] = useState(service.schedule ?? "");
   const [removed, setRemoved] = useState<string[]>([]);
   const [added, setAdded] = useState<[string, string][]>([]);
   const [savedBuild, setSavedBuild] = useState(false);
@@ -72,8 +76,8 @@ export function ServiceSettings({ service, onSaved }: { service: Service; onSave
       servicesApi.updateService(service.id, {
         branch: branch.trim(),
         sourceDirectory: root.trim(),
-        port: Number(port),
-        healthCheckPath: healthPath.trim(),
+        ...(web && { port: Number(port), healthCheckPath: healthPath.trim() }),
+        ...(job && { schedule: schedule.trim() }),
       }),
     {
       onSuccess: () => {
@@ -105,8 +109,8 @@ export function ServiceSettings({ service, onSaved }: { service: Service; onSave
   const buildChanged =
     branch.trim() !== service.branch ||
     root.trim() !== service.sourceDirectory ||
-    Number(port) !== service.port ||
-    healthPath.trim() !== service.healthCheckPath;
+    (web && (Number(port) !== service.port || healthPath.trim() !== service.healthCheckPath)) ||
+    (job && schedule.trim() !== service.schedule);
   const envChanged = removed.length > 0 || added.some(([name]) => name.trim());
 
   function submitBuild(event: FormEvent) {
@@ -126,7 +130,11 @@ export function ServiceSettings({ service, onSaved }: { service: Service; onSave
       <form onSubmit={submitBuild}>
         <Section
           title="Build and run"
-          text={`Where ForgeOps finds your code in ${service.repository}, and how your app is reached.`}
+          text={
+            web
+              ? `Where ForgeOps finds your code in ${service.repository}, and how your app is reached.`
+              : `Where ForgeOps finds your code in ${service.repository}.`
+          }
           footer={
             <>
               <Saved show={savedBuild && !buildChanged} />
@@ -157,28 +165,40 @@ export function ServiceSettings({ service, onSaved }: { service: Service; onSave
               className="h-9 font-mono"
             />
           </Field>
-          <Field label="Port" hint="The port your app listens on.">
-            <Input
-              type="number"
-              min={1}
-              max={65535}
-              value={port}
-              onChange={(e) => setPort(e.target.value)}
-              className="h-9 max-w-32 font-mono"
-              required
-            />
-          </Field>
-          <Field
-            label="Health check path"
-            hint="We call this path on your app before sending it traffic. Leave empty to accept any response."
-          >
-            <Input
-              value={healthPath}
-              onChange={(e) => setHealthPath(e.target.value)}
-              placeholder="/health/ready"
-              className="h-9 font-mono"
-            />
-          </Field>
+          {job && (
+            <Field
+              label="Schedule"
+              hint="When the job runs, in UTC. Saved changes apply right away."
+            >
+              <SchedulePicker value={schedule} onChange={setSchedule} />
+            </Field>
+          )}
+          {web && (
+            <>
+              <Field label="Port" hint="The port your app listens on.">
+                <Input
+                  type="number"
+                  min={1}
+                  max={65535}
+                  value={port}
+                  onChange={(e) => setPort(e.target.value)}
+                  className="h-9 max-w-32 font-mono"
+                  required
+                />
+              </Field>
+              <Field
+                label="Health check path"
+                hint="We call this path on your app before sending it traffic. Leave empty to accept any response."
+              >
+                <Input
+                  value={healthPath}
+                  onChange={(e) => setHealthPath(e.target.value)}
+                  placeholder="/health/ready"
+                  className="h-9 font-mono"
+                />
+              </Field>
+            </>
+          )}
         </Section>
       </form>
 

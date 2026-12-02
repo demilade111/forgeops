@@ -5,6 +5,7 @@ import { createLogCollector } from "./modules/deployments/jobs/deployments.logs.
 import { createMetricsCollector } from "./modules/deployments/jobs/deployments.metrics.js";
 import { createWatcher } from "./modules/deployments/jobs/deployments.watch.js";
 import { createDeploymentHandler } from "./modules/deployments/jobs/deployments.handler.js";
+import { createJobRunner } from "./modules/jobs/jobs/jobs.runner.js";
 import { deploymentsRepository } from "./modules/deployments/repositories/deployments.repository.js";
 import { loadGitHubClient } from "./modules/github/clients/github.client.js";
 import { appsNetwork } from "./modules/deployments/jobs/deployments.release.js";
@@ -108,6 +109,15 @@ const logCollector = setInterval(() => {
     .catch((error) => console.error("Collecting app logs failed", error))
     .finally(() => (collectingLogs = false));
 }, 3_000);
+const runJobs = createJobRunner(db, { encryptionKey });
+let runningJobs = false;
+const jobRunner = setInterval(() => {
+  if (runningJobs) return;
+  runningJobs = true;
+  runJobs()
+    .catch((error) => console.error("Running scheduled jobs failed", error))
+    .finally(() => (runningJobs = false));
+}, 5_000);
 let watching = false;
 const watcher = setInterval(() => {
   if (watching) return;
@@ -129,6 +139,7 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
     clearInterval(relay);
     clearInterval(sweeper);
     clearInterval(watcher);
+    clearInterval(jobRunner);
     clearInterval(collector);
     clearInterval(logCollector);
     queue.connection.removeAllListeners("close");

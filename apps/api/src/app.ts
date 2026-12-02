@@ -5,6 +5,7 @@ import { createRateLimits } from "./middleware/rate-limit.js";
 import { requireJson } from "./middleware/require-json.js";
 import { createAlertsRouter } from "./modules/alerts/routes/alerts.routes.js";
 import { createAuthRouter } from "./modules/auth/routes/auth.routes.js";
+import { createJobsRouter } from "./modules/jobs/routes/jobs.routes.js";
 import { createDeploymentsRouter } from "./modules/deployments/routes/deployments.routes.js";
 import type { GitHubClient } from "./modules/github/clients/github.client.js";
 import { createGitHubRouter } from "./modules/github/routes/github.routes.js";
@@ -57,6 +58,7 @@ export function createApp({
   app.use("/api", createAuthRouter(db, { secureCookies }));
   app.use("/api", createGitHubRouter(db, github, { secureCookies }));
   app.use("/api", createDeploymentsRouter(db));
+  app.use("/api", createJobsRouter(db));
   app.use("/api", createProjectsRouter(db, github, encryptionKey));
   app.use("/api", createAlertsRouter(db, { encryptionKey, emailEnabled: emailAlerts }));
   app.use((_req, res) => {

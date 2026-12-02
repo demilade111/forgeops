@@ -1,10 +1,12 @@
 export type NewService = {
   name: string;
+  type: "web" | "worker" | "job";
   repository: string;
   branch: string;
   sourceDirectory: string;
-  port: number;
-  healthCheckPath: string;
+  port?: number;
+  healthCheckPath?: string;
+  schedule?: string;
   envVars: Record<string, string>;
 };
 
@@ -22,5 +24,21 @@ export type ServiceChanges = Partial<{
   sourceDirectory: string;
   port: number;
   healthCheckPath: string;
+  schedule: string;
   envVars: Record<string, string | null>;
 }>;
+
+export type JobRun = {
+  id: string;
+  trigger: "schedule" | "manual";
+  status: "queued" | "running" | "succeeded" | "failed";
+  scheduledFor: string;
+  exitCode: number | null;
+  log: string | null;
+  error: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+};
+
+export type JobRuns = { nextRunAt: string | null; runs: JobRun[] };

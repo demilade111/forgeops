@@ -1,5 +1,7 @@
 import type { Service } from "@/features/projects";
 import type {
+  JobRun,
+  JobRuns,
   MetricSample,
   NewService,
   ServiceChanges,
@@ -23,4 +25,8 @@ export const servicesApi = {
         { params: { minutes } },
       )
     ).data.samples,
+  getJobRuns: async (serviceId: string) =>
+    (await http.get<JobRuns>(`/services/${serviceId}/runs`)).data,
+  runJobNow: async (serviceId: string) =>
+    (await http.post<JobRun>(`/services/${serviceId}/runs`, {})).data,
 };
