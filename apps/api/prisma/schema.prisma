@@ -82,6 +82,7 @@ model Project {
 enum ServiceType {
   web
   worker
+  job
 }
 
 enum BuildMethod {
@@ -100,6 +101,7 @@ model Service {
   buildMethod        BuildMethod
   port               Int?
   healthCheckPath    String         @default("/health/ready")
+  schedule           String?
   envVars            String
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
@@ -108,6 +110,7 @@ model Service {
   deployments        Deployment[]
   metrics            MetricSample[]
   appLogs            AppLog[]
+  jobRuns            JobRun[]
 
   @@unique([projectId, name])
 }
@@ -233,4 +236,36 @@ model Alert {
   deployment     Deployment?  @relation(fields: [deploymentId], references: [id], onDelete: SetNull)
 
   @@index([organizationId, createdAt])
+}
+
+enum JobRunStatus {
+  queued
+  running
+  succeeded
+  failed
+}
+
+enum JobRunTrigger {
+  schedule
+  manual
+}
+
+model JobRun {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  serviceId    String        @db.Uuid
+  trigger      JobRunTrigger
+  status       JobRunStatus  @default(queued)
+  scheduledFor DateTime
+  image        String?
+  exitCode     Int?
+  log          String?
+  error        String?
+  createdAt    DateTime      @default(now())
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  service      Service       @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@unique([serviceId, trigger, scheduledFor])
+  @@index([status, createdAt])
+  @@index([serviceId, createdAt])
 }

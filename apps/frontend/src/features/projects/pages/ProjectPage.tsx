@@ -6,6 +6,7 @@ import { StatusBadge, deploymentsApi, serviceState } from "@/features/deployment
 import { projectsApi } from "@/features/projects/api/projects.api";
 import { useLoad } from "@/hooks/useLoad";
 import { hostOf, shortSha, timeAgo } from "@/lib/format";
+import { describeSchedule } from "@/lib/schedule";
 import { useCrumbs } from "@/stores/crumbs.store";
 
 export function ProjectPage() {
@@ -75,9 +76,11 @@ export function ProjectPage() {
                       <p className="text-muted-foreground truncate text-sm">
                         {service.type === "worker"
                           ? "Background worker"
-                          : liveUrl
-                            ? hostOf(liveUrl)
-                            : "Web service"}
+                          : service.type === "job"
+                            ? `Scheduled job, ${describeSchedule(service.schedule ?? "")}`
+                            : liveUrl
+                              ? hostOf(liveUrl)
+                              : "Web service"}
                       </p>
                     </div>
                     {status ? (

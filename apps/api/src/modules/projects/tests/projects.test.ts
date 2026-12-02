@@ -117,7 +117,7 @@ it("adds a background worker without a port or health check", async () => {
 it.each([
   [{ port: 70000 }, "Port must be between 1 and 65535"],
   [{ port: "8080" }, "Port must be a number"],
-  [{ type: "static" }, "Type must be web or worker"],
+  [{ type: "static" }, "Type must be web, worker or job"],
   [{ port: undefined }, "Port is required for a web service"],
   [{ buildMethod: "automatic" }, "Only Dockerfile builds are supported for now"],
   [{ sourceDirectory: "../secrets" }, "Source directory must be a folder inside the repository"],

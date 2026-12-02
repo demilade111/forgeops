@@ -183,6 +183,30 @@ it("runs a background worker without a URL and replaces the previous version", a
   expect(await containersOf(service.id)).toEqual([`fo-${second.id}`]);
 });
 
+it("deploys a scheduled job by saving its image, without starting or watching it", async () => {
+  const { service, deployment, message } = await queued();
+  await testDb.service.update({
+    where: { id: service.id },
+    data: { type: "job", port: null, healthCheckPath: "", schedule: "0 3 * * *" },
+  });
+  withSource(workerApp);
+
+  await handle(message);
+
+  const done = await reload(deployment.id);
+  expect(done).toMatchObject({ status: "succeeded", url: null, watchUntil: null });
+  expect(done.image).toMatch(new RegExp(`^${registryHost}/services/${service.id}@sha256:`));
+  expect(done.steps.map((s) => s.name)).toEqual([
+    "resolve-commit",
+    "fetch-source",
+    "build",
+    "push",
+    "release",
+  ]);
+  expect(done.steps[4]!.log).toBe("Runs on schedule 0 3 * * * (UTC) using this image");
+  expect(await containersOf(service.id)).toEqual([]);
+});
+
 it("fails a background worker that exits and keeps nothing running", async () => {
   const { service, deployment, message } = await queued();
   await asWorker(service.id);

@@ -88,6 +88,7 @@ and still break later.
 - GitHub App integration: pick a repository and branch, deploy any commit
 - Web services with their own HTTPS URL
 - Background workers: long-running processes with no URL, watched for crashes and rolled back like web services
+- Scheduled jobs: a cron schedule in UTC, a run history with each run's output and exit code, and Run now
 - Per-deploy step logs, app logs, CPU and memory metrics
 - Manual and automatic rollback
 - Environment variables encrypted with AES-256-GCM

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   ChevronDown,
+  Clock,
   Cog,
   ExternalLink,
   GitBranch,
@@ -20,6 +21,7 @@ import {
 } from "@/features/deployments";
 import { type Service, projectsApi } from "@/features/projects";
 import { servicesApi } from "@/features/services/api/services.api";
+import { JobRuns } from "@/features/services/components/JobRuns";
 import { ServiceLogs } from "@/features/services/components/ServiceLogs";
 import { ServiceMetrics } from "@/features/services/components/ServiceMetrics";
 import { ServiceSettings } from "@/features/services/components/ServiceSettings";
@@ -41,13 +43,41 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
   );
 }
 
-function WorkerPanel({ live, latest }: { live?: Deployment; latest?: Deployment }) {
+const kindText = {
+  worker: {
+    icon: Cog,
+    title: "Background worker",
+    on: "Running",
+    starting: "Starting your first version",
+    off: "Not running yet",
+    text: "Workers have no public URL. ForgeOps keeps the container running and restarts the last good version if it crashes. The Logs tab shows what it is doing.",
+  },
+  job: {
+    icon: Clock,
+    title: "Scheduled job",
+    on: "Scheduled",
+    starting: "Building your first version",
+    off: "Not scheduled yet",
+    text: "Jobs have no public URL. On each scheduled time ForgeOps starts the live image, waits for the command to exit and keeps its output in the run history below.",
+  },
+};
+
+function BackgroundPanel({
+  kind,
+  live,
+  latest,
+}: {
+  kind: "worker" | "job";
+  live?: Deployment;
+  latest?: Deployment;
+}) {
   const deploying = active(latest);
+  const t = kindText[kind];
   return (
     <div className="bg-card flex aspect-[16/10] flex-col justify-between rounded-md border p-5">
       <div className="flex items-center gap-2 text-sm">
-        <Cog className="text-muted-foreground size-4" />
-        Background worker
+        <t.icon className="text-muted-foreground size-4" />
+        {t.title}
       </div>
       <div className="space-y-2">
         <p className="flex items-center gap-2 text-sm font-medium">
@@ -57,12 +87,9 @@ function WorkerPanel({ live, latest }: { live?: Deployment; latest?: Deployment 
               live ? "bg-ok" : deploying ? "bg-heat animate-pulse" : "bg-border",
             )}
           />
-          {live ? "Running" : deploying ? "Starting your first version" : "Not running yet"}
+          {live ? t.on : deploying ? t.starting : t.off}
         </p>
-        <p className="text-muted-foreground text-sm leading-relaxed">
-          Workers have no public URL. ForgeOps keeps the container running and restarts the last
-          good version if it crashes. The Logs tab shows what it is doing.
-        </p>
+        <p className="text-muted-foreground text-sm leading-relaxed">{t.text}</p>
       </div>
     </div>
   );
@@ -124,8 +151,8 @@ function Settings({ s }: { s: Service }) {
   const items: [string, string][] = [
     ["Repository", s.repository],
     ["Root directory", s.sourceDirectory ? `${s.sourceDirectory}/` : "Repository root"],
-    ...(s.type === "worker"
-      ? ([["Type", "Background worker"]] as [string, string][])
+    ...(s.type !== "web"
+      ? ([["Type", kindText[s.type].title]] as [string, string][])
       : ([
           ["Port", String(s.port)],
           ["Health check", s.healthCheckPath || "Any response"],
@@ -302,19 +329,18 @@ export function ServicePage() {
               onFinished={reloadList}
             />
           )}
+          {s.type === "job" && <JobRuns service={s} deployed={!!live} />}
           <section className="bg-card overflow-hidden rounded-lg border">
             <div className="grid gap-8 p-6 lg:grid-cols-[1fr_1.1fr]">
-              {s.type === "worker" ? (
-                <WorkerPanel live={live} latest={latest} />
+              {s.type !== "web" ? (
+                <BackgroundPanel kind={s.type} live={live} latest={latest} />
               ) : (
                 <LivePreview live={live} latest={latest} />
               )}
               <div className="flex flex-col">
                 <h2 className="text-lg font-medium">Production</h2>
                 <p className="text-muted-foreground text-sm">
-                  {s.type === "worker"
-                    ? "What is running right now."
-                    : "What visitors see right now."}
+                  {s.type !== "web" ? "What is running right now." : "What visitors see right now."}
                 </p>
                 {watching && (
                   <p className="text-primary mt-3 flex items-center gap-2 text-sm">
@@ -325,9 +351,9 @@ export function ServicePage() {
                 )}
                 <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-5">
                   <div className="col-span-2">
-                    <Detail label={s.type === "worker" ? "Runs as" : "URL"}>
-                      {s.type === "worker" ? (
-                        <span>Background worker, no public URL</span>
+                    <Detail label={s.type !== "web" ? "Runs as" : "URL"}>
+                      {s.type !== "web" ? (
+                        <span>{kindText[s.type].title}, no public URL</span>
                       ) : live?.url ? (
                         <a
                           href={live.url}

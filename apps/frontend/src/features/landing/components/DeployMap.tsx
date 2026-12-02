@@ -36,7 +36,7 @@ function Tile({
   name: string;
   kind: string;
   icon: typeof Globe;
-  state: "live" | "deploying" | "coming" | "add";
+  state: "live" | "deploying" | "add";
   selected?: boolean;
 }) {
   return (
@@ -44,14 +44,12 @@ function Tile({
       className={cn(
         "relative flex items-center gap-3 rounded-md border bg-card/90 px-3.5 py-3 backdrop-blur",
         selected && "border-primary shadow-[0_0_0_1px_var(--primary)]",
-        (state === "coming" || state === "add") && "border-dashed bg-transparent",
+        state === "add" && "border-dashed bg-transparent",
       )}
     >
       <Icon className="text-muted-foreground size-5 shrink-0" strokeWidth={1.5} />
       <div className="min-w-0 flex-1">
-        <p className={cn("truncate text-sm", state === "coming" && "text-muted-foreground")}>
-          {name}
-        </p>
+        <p className="truncate text-sm">{name}</p>
         <p className="text-muted-foreground truncate text-xs">{kind}</p>
       </div>
       {state === "live" && (
@@ -62,11 +60,6 @@ function Tile({
       {state === "deploying" && (
         <span className="flex size-6 items-center justify-center rounded-sm bg-secondary">
           <span className="size-3 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-        </span>
-      )}
-      {state === "coming" && (
-        <span className="text-muted-foreground absolute -top-2.5 left-3 rounded-sm border border-primary/30 bg-secondary px-1.5 text-[0.65rem] text-primary">
-          Coming
         </span>
       )}
     </div>
@@ -109,7 +102,7 @@ export function DeployMap() {
           />
           <Tile name="docs" kind="Web service" icon={Globe} state="live" />
           <Tile name="emails" kind="Background worker" icon={ListEnd} state="live" />
-          <Tile name="cleanup" kind="Scheduled job" icon={Clock} state="coming" />
+          <Tile name="cleanup" kind="Scheduled job" icon={Clock} state="live" />
           <Tile name="Add service" kind="From any repo" icon={Plus} state="add" />
         </div>
         <div className="mt-4 overflow-hidden rounded-md border bg-card/95">

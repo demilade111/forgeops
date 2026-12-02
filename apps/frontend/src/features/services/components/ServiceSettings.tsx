@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { Service } from "@/features/projects";
 import { servicesApi } from "@/features/services/api/services.api";
+import { SchedulePicker } from "@/features/services/components/SchedulePicker";
 import { useRequest } from "@/hooks/useRequest";
 import { cn } from "@/lib/utils";
 
@@ -63,6 +64,8 @@ export function ServiceSettings({ service, onSaved }: { service: Service; onSave
   const web = service.type === "web";
   const [port, setPort] = useState(String(service.port ?? ""));
   const [healthPath, setHealthPath] = useState(service.healthCheckPath);
+  const job = service.type === "job";
+  const [schedule, setSchedule] = useState(service.schedule ?? "");
   const [removed, setRemoved] = useState<string[]>([]);
   const [added, setAdded] = useState<[string, string][]>([]);
   const [savedBuild, setSavedBuild] = useState(false);
@@ -74,6 +77,7 @@ export function ServiceSettings({ service, onSaved }: { service: Service; onSave
         branch: branch.trim(),
         sourceDirectory: root.trim(),
         ...(web && { port: Number(port), healthCheckPath: healthPath.trim() }),
+        ...(job && { schedule: schedule.trim() }),
       }),
     {
       onSuccess: () => {
@@ -105,7 +109,8 @@ export function ServiceSettings({ service, onSaved }: { service: Service; onSave
   const buildChanged =
     branch.trim() !== service.branch ||
     root.trim() !== service.sourceDirectory ||
-    (web && (Number(port) !== service.port || healthPath.trim() !== service.healthCheckPath));
+    (web && (Number(port) !== service.port || healthPath.trim() !== service.healthCheckPath)) ||
+    (job && schedule.trim() !== service.schedule);
   const envChanged = removed.length > 0 || added.some(([name]) => name.trim());
 
   function submitBuild(event: FormEvent) {
@@ -160,6 +165,14 @@ export function ServiceSettings({ service, onSaved }: { service: Service; onSave
               className="h-9 font-mono"
             />
           </Field>
+          {job && (
+            <Field
+              label="Schedule"
+              hint="When the job runs, in UTC. Saved changes apply right away."
+            >
+              <SchedulePicker value={schedule} onChange={setSchedule} />
+            </Field>
+          )}
           {web && (
             <>
               <Field label="Port" hint="The port your app listens on.">

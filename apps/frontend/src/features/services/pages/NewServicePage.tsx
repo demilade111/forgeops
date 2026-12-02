@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { githubApi } from "@/features/github";
 import { projectsApi } from "@/features/projects";
 import { servicesApi } from "@/features/services/api/services.api";
+import { SchedulePicker } from "@/features/services/components/SchedulePicker";
 import type { NewService } from "@/features/services/types/services.types";
 import { useLoad } from "@/hooks/useLoad";
 import { useRequest } from "@/hooks/useRequest";
@@ -38,7 +39,7 @@ function Field({
 
 type Kind = NewService["type"];
 
-const kinds: { type: Kind | "job"; icon: LucideIcon; title: string; text: string }[] = [
+const kinds: { type: Kind; icon: LucideIcon; title: string; text: string }[] = [
   {
     type: "web",
     icon: Globe,
@@ -63,7 +64,6 @@ function KindPicker({ value, onChange }: { value: Kind; onChange: (kind: Kind) =
   return (
     <div role="radiogroup" aria-label="Service type" className="grid gap-3 sm:grid-cols-3">
       {kinds.map(({ type, icon: Icon, title, text }) => {
-        const ready = type !== "job";
         const selected = value === type;
         return (
           <button
@@ -71,22 +71,15 @@ function KindPicker({ value, onChange }: { value: Kind; onChange: (kind: Kind) =
             type="button"
             role="radio"
             aria-checked={selected}
-            disabled={!ready}
-            onClick={() => ready && onChange(type)}
+            onClick={() => onChange(type)}
             className={cn(
               "bg-card flex flex-col gap-2 rounded-lg border p-4 text-left transition-colors",
               selected ? "border-primary ring-primary/20 ring-3" : "hover:border-foreground/30",
-              !ready && "cursor-not-allowed opacity-60 hover:border-border",
             )}
           >
             <span className="flex items-center gap-2 text-sm font-medium">
               <Icon className="text-muted-foreground size-4" />
               {title}
-              {!ready && (
-                <span className="text-muted-foreground ml-auto rounded border px-1.5 py-0.5 text-[10px] font-normal">
-                  Next
-                </span>
-              )}
             </span>
             <span className="text-muted-foreground text-xs leading-relaxed">{text}</span>
           </button>
@@ -100,7 +93,8 @@ export function NewServicePage({ organizationId }: { organizationId: string }) {
   const { projectId = "" } = useParams();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const kind: Kind = params.get("type") === "worker" ? "worker" : "web";
+  const kind: Kind = kinds.find((k) => k.type === params.get("type"))?.type ?? "web";
+  const [schedule, setSchedule] = useState("0 3 * * *");
   const web = kind === "web";
   const github = useLoad(() => githubApi.getGitHubStatus(organizationId), [organizationId]);
   const [repository, setRepository] = useState("");
@@ -139,6 +133,7 @@ export function NewServicePage({ organizationId }: { organizationId: string }) {
         port: Number(form.get("port")),
         healthCheckPath: String(form.get("healthCheckPath")).trim(),
       }),
+      ...(kind === "job" && { schedule: schedule.trim() }),
       envVars: Object.fromEntries(env.filter(([key]) => key.trim())),
     });
   }
@@ -259,7 +254,15 @@ export function NewServicePage({ organizationId }: { organizationId: string }) {
               </Field>
             </>
           )}
-          {!web && (
+          {kind === "job" && (
+            <Field
+              label="Schedule"
+              hint="When the job runs, in UTC. Each run starts your Dockerfile's command and waits for it to exit."
+            >
+              <SchedulePicker value={schedule} onChange={setSchedule} />
+            </Field>
+          )}
+          {kind === "worker" && (
             <p className="text-muted-foreground rounded-md border border-dashed px-4 py-3 text-xs leading-relaxed">
               No port or health check needed. ForgeOps runs your Dockerfile&apos;s command and
               counts the worker healthy while it keeps running.

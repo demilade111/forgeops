@@ -105,12 +105,32 @@ export function createDeploymentHandler(
     const container = `fo-${deploymentId}`;
     const host = `${service.name}.${service.project.name}.${apps.hostname}`;
     const worker = service.type === "worker";
-    const url = worker ? undefined : `${apps.protocol}//${host}`;
+    const job = service.type === "job";
+    const url = worker || job ? undefined : `${apps.protocol}//${host}`;
     let commitSha = deployment.commitSha;
     let installationId = 0;
     let context = "";
     let image = deployment.image ?? "";
     const port = deployment.port ?? service.port;
+
+    const runStep: [string, () => Promise<string | void>] = [
+      "run",
+      async () => {
+        let env: Record<string, string>;
+        try {
+          env = JSON.parse(decrypt(encryptionKey, service.envVars));
+        } catch {
+          throw new StepFailure("Could not read the service's env vars");
+        }
+        await startContainer(container, image, service.id, env, dir);
+        try {
+          return await waitUntilStarted(container, startupMs);
+        } catch (error) {
+          await run("docker", ["rm", "-f", container], 60_000);
+          throw error;
+        }
+      },
+    ];
 
     const steps: [string, () => Promise<string | void>][] = [
       [
@@ -154,26 +174,14 @@ export function createDeploymentHandler(
           return log;
         },
       ],
-      [
-        "run",
-        async () => {
-          let env: Record<string, string>;
-          try {
-            env = JSON.parse(decrypt(encryptionKey, service.envVars));
-          } catch {
-            throw new StepFailure("Could not read the service's env vars");
-          }
-          await startContainer(container, image, service.id, env, dir);
-          try {
-            return await waitUntilStarted(container, startupMs);
-          } catch (error) {
-            await run("docker", ["rm", "-f", container], 60_000);
-            throw error;
-          }
-        },
-      ],
-      ...(worker ? workerRelease() : webRelease()),
+      ...(job ? jobRelease() : [runStep, ...(worker ? workerRelease() : webRelease())]),
     ];
+
+    function jobRelease(): [string, () => Promise<string | void>][] {
+      return [
+        ["release", async () => `Runs on schedule ${service.schedule} (UTC) using this image`],
+      ];
+    }
 
     function workerRelease(): [string, () => Promise<string | void>][] {
       return [
@@ -232,7 +240,7 @@ export function createDeploymentHandler(
     try {
       const plan =
         deployment.trigger !== "manual"
-          ? steps.filter(([name]) => ["run", "health", "route"].includes(name))
+          ? steps.filter(([name]) => ["run", "health", "route", "release"].includes(name))
           : steps;
       for (const [index, [name, work]] of plan.entries()) {
         await repo.startStep(deploymentId, name);
@@ -259,7 +267,7 @@ export function createDeploymentHandler(
             url,
             log,
             watchUntil:
-              deployment.trigger === "manual" ? new Date(Date.now() + watchMs) : undefined,
+              deployment.trigger === "manual" && !job ? new Date(Date.now() + watchMs) : undefined,
           });
       }
     } finally {

@@ -40,6 +40,7 @@ export function projectsService(
     buildMethod: service.buildMethod,
     port: service.port,
     healthCheckPath: service.healthCheckPath,
+    schedule: service.schedule,
     envVarNames: Object.keys(readEnv(service)).sort(),
     createdAt: service.createdAt,
     updatedAt: service.updatedAt,
@@ -110,10 +111,11 @@ export function projectsService(
     async updateService(id: string, organizationIds: string[], body: unknown) {
       const current = await findOwnedService(db, id, organizationIds);
       const { envVars, repository, ...fields } = parse(updateServiceBody, body);
-      if (current.type === "worker") {
+      if (current.type !== "web") {
         delete fields.port;
         delete fields.healthCheckPath;
       }
+      if (current.type !== "job") delete fields.schedule;
       const data: Prisma.ServiceUncheckedUpdateInput = { ...fields };
 
       if (

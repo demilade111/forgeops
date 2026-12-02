@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isSchedule } from "../../../lib/schedule.js";
 
 const slug = (label: string) =>
   z
@@ -45,6 +46,10 @@ const serviceFields = {
       /^(\/[\w\-.~/%?=&]*)?$/,
       "Health check path must start with /, like /health/ready, or be empty",
     ),
+  schedule: z
+    .string({ error: "Schedule must be text" })
+    .trim()
+    .refine(isSchedule, "Schedule must be a 5-part cron expression in UTC, like 0 * * * *"),
   port: z
     .number({ error: "Port must be a number" })
     .int("Port must be a whole number")
@@ -58,12 +63,15 @@ export const createServiceBody = z
   .object({
     ...serviceFields,
     name: slug("Service name"),
-    type: z.enum(["web", "worker"], { error: "Type must be web or worker" }).default("web"),
+    type: z
+      .enum(["web", "worker", "job"], { error: "Type must be web, worker or job" })
+      .default("web"),
     buildMethod: z
       .literal("dockerfile", { error: "Only Dockerfile builds are supported for now" })
       .default("dockerfile"),
     sourceDirectory: sourceDirectory.default(""),
     port: serviceFields.port.optional(),
+    schedule: serviceFields.schedule.optional(),
     healthCheckPath: serviceFields.healthCheckPath.default("/health/ready"),
     envVars: envVarsOf(envValue).default({}),
   })
@@ -71,8 +79,14 @@ export const createServiceBody = z
     message: "Port is required for a web service",
     path: ["port"],
   })
+  .refine((s) => s.type !== "job" || s.schedule !== undefined, {
+    message: "Schedule is required for a scheduled job",
+    path: ["schedule"],
+  })
   .transform((s) =>
-    s.type === "worker" ? { ...s, port: null, healthCheckPath: "" } : { ...s, port: s.port! },
+    s.type === "web"
+      ? { ...s, port: s.port!, schedule: null }
+      : { ...s, port: null, healthCheckPath: "", schedule: s.type === "job" ? s.schedule! : null },
   );
 
 export const updateServiceBody = z
