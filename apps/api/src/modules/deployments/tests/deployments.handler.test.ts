@@ -135,6 +135,67 @@ const setHealthPath = (serviceId: string, healthCheckPath: string) =>
     }),
   ]);
 
+const workerApp = {
+  Dockerfile: `FROM busybox:1.37
+CMD echo "worker started" && while true; do sleep 1; done
+`,
+};
+
+const asWorker = (serviceId: string) =>
+  testDb.$transaction([
+    testDb.service.update({
+      where: { id: serviceId },
+      data: { type: "worker", port: null, healthCheckPath: "" },
+    }),
+    testDb.deployment.updateMany({
+      where: { serviceId, status: "queued" },
+      data: { port: null, healthCheckPath: "" },
+    }),
+  ]);
+
+it("runs a background worker without a URL and replaces the previous version", async () => {
+  const { service, deployment, message } = await queued();
+  await asWorker(service.id);
+  const fast = createDeploymentHandler(testDb, github, { ...options, workerSettleMs: 1000 });
+  withSource(workerApp);
+
+  await fast(message);
+
+  const first = await reload(deployment.id);
+  expect(first).toMatchObject({ status: "succeeded", url: null, error: null });
+  expect(first.steps.map((s) => [s.name, s.status])).toEqual([
+    ["resolve-commit", "succeeded"],
+    ["fetch-source", "succeeded"],
+    ["build", "succeeded"],
+    ["push", "succeeded"],
+    ["run", "succeeded"],
+    ["health", "succeeded"],
+  ]);
+  expect(first.steps[5]!.log).toBe("Still running after 1s");
+  expect(await checkRoutes("svc-")).toEqual([]);
+
+  const user = await testDb.user.findFirstOrThrow();
+  const second = await create(service.id, user.id, "k2");
+  withSource(workerApp);
+  await fast({ type: "deployment.requested", deploymentId: second.id });
+
+  expect(await reload(second.id)).toMatchObject({ status: "succeeded" });
+  expect(await containersOf(service.id)).toEqual([`fo-${second.id}`]);
+});
+
+it("fails a background worker that exits and keeps nothing running", async () => {
+  const { service, deployment, message } = await queued();
+  await asWorker(service.id);
+  withSource({ Dockerfile: "FROM busybox:1.37\nCMD echo bye && exit 1\n" });
+
+  await handle(message);
+
+  const done = await reload(deployment.id);
+  expect(done).toMatchObject({ status: "failed", error: "Your app stopped while starting" });
+  expect(done.steps.at(-1)!.log).toContain("bye");
+  expect(await containersOf(service.id)).toEqual([]);
+});
+
 it("builds the pinned commit, runs it and serves it at its URL", async () => {
   const { service, deployment, message } = await queued();
   await setEnv(service.id, { GREETING: "from forgeops" });

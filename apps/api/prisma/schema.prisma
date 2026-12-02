@@ -81,6 +81,7 @@ model Project {
 
 enum ServiceType {
   web
+  worker
 }
 
 enum BuildMethod {
@@ -97,7 +98,7 @@ model Service {
   branch             String
   sourceDirectory    String
   buildMethod        BuildMethod
-  port               Int
+  port               Int?
   healthCheckPath    String         @default("/health/ready")
   envVars            String
   createdAt          DateTime       @default(now())

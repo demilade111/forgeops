@@ -33,6 +33,8 @@ const ms = (iso: string | null) => (iso ? new Date(iso).getTime() : Date.now());
 
 export function DeploymentSteps({ deployment }: { deployment: Deployment }) {
   const [open, setOpen] = useState<string | null>(null);
+  const worker = deployment.service?.type === "worker";
+  const shown = stepLabels.filter(([name]) => !worker || name !== "route");
   const steps = deployment.steps ?? [];
   const finished = deployment.status === "failed" || deployment.status === "succeeded";
   const start = Math.min(...steps.map((s) => ms(s.startedAt)), ms(deployment.startedAt));
@@ -52,7 +54,7 @@ export function DeploymentSteps({ deployment }: { deployment: Deployment }) {
     <div>
       <div className="flex flex-wrap gap-2 border-b px-5 py-3">
         {outcomes.map(([label, names]) => {
-          const state = outcomeOf(names);
+          const state = outcomeOf(worker ? names.filter((n) => n !== "route") : names);
           return (
             <span
               key={label}
@@ -72,7 +74,7 @@ export function DeploymentSteps({ deployment }: { deployment: Deployment }) {
         })}
       </div>
       <ol className="divide-y">
-        {stepLabels.map(([name, label]) => {
+        {shown.map(([name, label]) => {
           const step = steps.find((s) => s.name === name);
           const state = step?.status ?? "waiting";
           const expanded = open === name && !!step?.log;

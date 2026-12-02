@@ -108,7 +108,7 @@ export function DeployMap() {
             selected
           />
           <Tile name="docs" kind="Web service" icon={Globe} state="live" />
-          <Tile name="emails" kind="Background worker" icon={ListEnd} state="coming" />
+          <Tile name="emails" kind="Background worker" icon={ListEnd} state="live" />
           <Tile name="cleanup" kind="Scheduled job" icon={Clock} state="coming" />
           <Tile name="Add service" kind="From any repo" icon={Plus} state="add" />
         </div>

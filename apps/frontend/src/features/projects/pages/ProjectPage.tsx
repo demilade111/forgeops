@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { StatusBadge, deploymentsApi, serviceState } from "@/features/deployments";
 import { projectsApi } from "@/features/projects/api/projects.api";
 import { useLoad } from "@/hooks/useLoad";
-import { shortSha, timeAgo } from "@/lib/format";
+import { hostOf, shortSha, timeAgo } from "@/lib/format";
 import { useCrumbs } from "@/stores/crumbs.store";
 
 export function ProjectPage() {
@@ -62,6 +62,7 @@ export function ProjectPage() {
             const history = deployments[index] ?? [];
             const latest = history[0];
             const status = serviceState(history);
+            const liveUrl = history.find((d) => d.status === "succeeded")?.url;
             return (
               <li key={service.id}>
                 <Link
@@ -72,7 +73,11 @@ export function ProjectPage() {
                     <div className="min-w-0">
                       <p className="font-medium">{service.name}</p>
                       <p className="text-muted-foreground truncate text-sm">
-                        {service.name}.{name}.localhost
+                        {service.type === "worker"
+                          ? "Background worker"
+                          : liveUrl
+                            ? hostOf(liveUrl)
+                            : "Web service"}
                       </p>
                     </div>
                     {status ? (

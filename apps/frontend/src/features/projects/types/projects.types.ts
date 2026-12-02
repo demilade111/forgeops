@@ -4,12 +4,12 @@ export type Service = {
   id: string;
   projectId: string;
   name: string;
-  type: "web";
+  type: "web" | "worker";
   repository: string;
   branch: string;
   sourceDirectory: string;
   buildMethod: "dockerfile";
-  port: number;
+  port: number | null;
   healthCheckPath: string;
   envVarNames: string[];
   createdAt: string;

@@ -35,6 +35,7 @@ type Options = {
   timeouts?: { build: number; push: number };
   health?: { timeoutMs: number; intervalMs: number };
   startupMs?: number;
+  workerSettleMs?: number;
   watchMs?: number;
 };
 
@@ -51,6 +52,7 @@ export function createDeploymentHandler(
     timeouts = { build: 15 * 60_000, push: 5 * 60_000 },
     health = { timeoutMs: 60_000, intervalMs: 1000 },
     startupMs = 3000,
+    workerSettleMs = 10_000,
     watchMs = 5 * 60_000,
   }: Options,
 ) {
@@ -102,7 +104,8 @@ export function createDeploymentHandler(
     const dir = workspace(deploymentId);
     const container = `fo-${deploymentId}`;
     const host = `${service.name}.${service.project.name}.${apps.hostname}`;
-    const url = `${apps.protocol}//${host}`;
+    const worker = service.type === "worker";
+    const url = worker ? undefined : `${apps.protocol}//${host}`;
     let commitSha = deployment.commitSha;
     let installationId = 0;
     let context = "";
@@ -169,38 +172,62 @@ export function createDeploymentHandler(
           }
         },
       ],
-      [
-        "health",
-        async () => {
-          try {
-            return await waitUntilHealthy({
-              ...health,
-              adminUrl: caddyAdminUrl,
-              httpUrl: caddyHttpUrl,
-              id: deploymentId,
-              container,
-              port,
-              path: deployment.healthCheckPath ?? service.healthCheckPath,
-            });
-          } catch (error) {
-            await run("docker", ["rm", "-f", container], 60_000);
-            throw error;
-          }
-        },
-      ],
-      [
-        "route",
-        async () => {
-          try {
-            await routeTo(caddyAdminUrl, `svc-${service.id}`, host, `${container}:${port}`);
-          } catch (error) {
-            await run("docker", ["rm", "-f", container], 60_000);
-            throw error;
-          }
-          await removeContainers(service.id, container).catch((error) => console.error(error));
-        },
-      ],
+      ...(worker ? workerRelease() : webRelease()),
     ];
+
+    function workerRelease(): [string, () => Promise<string | void>][] {
+      return [
+        [
+          "health",
+          async () => {
+            try {
+              const log = await waitUntilStarted(container, workerSettleMs);
+              await removeContainers(service.id, container).catch((error) => console.error(error));
+              return log;
+            } catch (error) {
+              await run("docker", ["rm", "-f", container], 60_000);
+              throw error;
+            }
+          },
+        ],
+      ];
+    }
+
+    function webRelease(): [string, () => Promise<string | void>][] {
+      return [
+        [
+          "health",
+          async () => {
+            try {
+              return await waitUntilHealthy({
+                ...health,
+                adminUrl: caddyAdminUrl,
+                httpUrl: caddyHttpUrl,
+                id: deploymentId,
+                container,
+                port: port!,
+                path: deployment.healthCheckPath ?? service.healthCheckPath,
+              });
+            } catch (error) {
+              await run("docker", ["rm", "-f", container], 60_000);
+              throw error;
+            }
+          },
+        ],
+        [
+          "route",
+          async () => {
+            try {
+              await routeTo(caddyAdminUrl, `svc-${service.id}`, host, `${container}:${port!}`);
+            } catch (error) {
+              await run("docker", ["rm", "-f", container], 60_000);
+              throw error;
+            }
+            await removeContainers(service.id, container).catch((error) => console.error(error));
+          },
+        ],
+      ];
+    }
 
     try {
       const plan =

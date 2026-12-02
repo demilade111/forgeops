@@ -99,10 +99,26 @@ it("adds a web service after GitHub confirms the source, returning env var names
   expect(stored.envVars).not.toContain("DATABASE_PASSWORD");
 });
 
+it("adds a background worker without a port or health check", async () => {
+  const { agent, projectId } = await signedIn();
+  const res = await agent
+    .post(`/api/projects/${projectId}/services`)
+    .send({ ...service, port: undefined, name: "emails", type: "worker", healthCheckPath: "/x" });
+
+  expect(res.status).toBe(201);
+  expect(res.body).toMatchObject({
+    name: "emails",
+    type: "worker",
+    port: null,
+    healthCheckPath: "",
+  });
+});
+
 it.each([
   [{ port: 70000 }, "Port must be between 1 and 65535"],
   [{ port: "8080" }, "Port must be a number"],
-  [{ type: "worker" }, "Only web services are supported for now"],
+  [{ type: "static" }, "Type must be web or worker"],
+  [{ port: undefined }, "Port is required for a web service"],
   [{ buildMethod: "automatic" }, "Only Dockerfile builds are supported for now"],
   [{ sourceDirectory: "../secrets" }, "Source directory must be a folder inside the repository"],
   [{ repository: "not-a-repo" }, "Repository must look like owner/name"],
