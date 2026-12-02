@@ -22,3 +22,5 @@ export function duration(from: string | null, to: string | null) {
 }
 
 export const shortSha = (sha: string | null) => sha?.slice(0, 7) ?? null;
+
+export const hostOf = (url: string) => url.replace(/^https?:\/\//, "");

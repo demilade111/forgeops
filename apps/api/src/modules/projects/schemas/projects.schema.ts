@@ -54,17 +54,26 @@ const serviceFields = {
 
 export const projectBody = z.object({ organizationId: z.unknown(), name: slug("Project name") });
 
-export const createServiceBody = z.object({
-  ...serviceFields,
-  name: slug("Service name"),
-  type: z.literal("web", { error: "Only web services are supported for now" }).default("web"),
-  buildMethod: z
-    .literal("dockerfile", { error: "Only Dockerfile builds are supported for now" })
-    .default("dockerfile"),
-  sourceDirectory: sourceDirectory.default(""),
-  healthCheckPath: serviceFields.healthCheckPath.default("/health/ready"),
-  envVars: envVarsOf(envValue).default({}),
-});
+export const createServiceBody = z
+  .object({
+    ...serviceFields,
+    name: slug("Service name"),
+    type: z.enum(["web", "worker"], { error: "Type must be web or worker" }).default("web"),
+    buildMethod: z
+      .literal("dockerfile", { error: "Only Dockerfile builds are supported for now" })
+      .default("dockerfile"),
+    sourceDirectory: sourceDirectory.default(""),
+    port: serviceFields.port.optional(),
+    healthCheckPath: serviceFields.healthCheckPath.default("/health/ready"),
+    envVars: envVarsOf(envValue).default({}),
+  })
+  .refine((s) => s.type !== "web" || s.port !== undefined, {
+    message: "Port is required for a web service",
+    path: ["port"],
+  })
+  .transform((s) =>
+    s.type === "worker" ? { ...s, port: null, healthCheckPath: "" } : { ...s, port: s.port! },
+  );
 
 export const updateServiceBody = z
   .object({ ...serviceFields, envVars: envVarsOf(envValue.nullable()) })

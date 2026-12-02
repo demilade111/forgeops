@@ -89,6 +89,7 @@ export const deploymentsRepository = (db: PrismaClient) => ({
           select: {
             id: true,
             name: true,
+            type: true,
             branch: true,
             repositoryFullName: true,
             project: { select: { id: true, name: true } },

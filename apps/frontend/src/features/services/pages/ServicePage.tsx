@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { ChevronDown, ExternalLink, GitBranch, GitCommitHorizontal, Loader2 } from "lucide-react";
+import {
+  ChevronDown,
+  Cog,
+  ExternalLink,
+  GitBranch,
+  GitCommitHorizontal,
+  Loader2,
+} from "lucide-react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,7 +25,7 @@ import { ServiceMetrics } from "@/features/services/components/ServiceMetrics";
 import { ServiceSettings } from "@/features/services/components/ServiceSettings";
 import { useLoad } from "@/hooks/useLoad";
 import { useRequest } from "@/hooks/useRequest";
-import { duration, shortSha, timeAgo } from "@/lib/format";
+import { duration, hostOf, shortSha, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useCrumbs } from "@/stores/crumbs.store";
 
@@ -34,9 +41,36 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
   );
 }
 
+function WorkerPanel({ live, latest }: { live?: Deployment; latest?: Deployment }) {
+  const deploying = active(latest);
+  return (
+    <div className="bg-card flex aspect-[16/10] flex-col justify-between rounded-md border p-5">
+      <div className="flex items-center gap-2 text-sm">
+        <Cog className="text-muted-foreground size-4" />
+        Background worker
+      </div>
+      <div className="space-y-2">
+        <p className="flex items-center gap-2 text-sm font-medium">
+          <span
+            className={cn(
+              "size-2 rounded-full",
+              live ? "bg-ok" : deploying ? "bg-heat animate-pulse" : "bg-border",
+            )}
+          />
+          {live ? "Running" : deploying ? "Starting your first version" : "Not running yet"}
+        </p>
+        <p className="text-muted-foreground text-sm leading-relaxed">
+          Workers have no public URL. ForgeOps keeps the container running and restarts the last
+          good version if it crashes. The Logs tab shows what it is doing.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function LivePreview({ live, latest }: { live?: Deployment; latest?: Deployment }) {
   const deploying = active(latest);
-  const host = live?.url?.replace("http://", "");
+  const host = live?.url ? hostOf(live.url) : undefined;
   return (
     <div className="bg-card flex flex-col overflow-hidden rounded-md border">
       <div className="bg-muted/60 flex items-center gap-2 border-b px-3 py-2">
@@ -90,8 +124,12 @@ function Settings({ s }: { s: Service }) {
   const items: [string, string][] = [
     ["Repository", s.repository],
     ["Root directory", s.sourceDirectory ? `${s.sourceDirectory}/` : "Repository root"],
-    ["Port", String(s.port)],
-    ["Health check", s.healthCheckPath || "Any response"],
+    ...(s.type === "worker"
+      ? ([["Type", "Background worker"]] as [string, string][])
+      : ([
+          ["Port", String(s.port)],
+          ["Health check", s.healthCheckPath || "Any response"],
+        ] as [string, string][])),
     ["Environment variables", s.envVarNames.length ? s.envVarNames.join(", ") : "None"],
   ];
   return (
@@ -207,7 +245,7 @@ export function ServicePage() {
                   rel="noreferrer"
                   className="hover:text-foreground font-mono"
                 >
-                  {live.url.replace("http://", "")}
+                  {hostOf(live.url)}
                 </a>
               )}
               <span className="flex items-center gap-1.5 font-mono">
@@ -266,10 +304,18 @@ export function ServicePage() {
           )}
           <section className="bg-card overflow-hidden rounded-lg border">
             <div className="grid gap-8 p-6 lg:grid-cols-[1fr_1.1fr]">
-              <LivePreview live={live} latest={latest} />
+              {s.type === "worker" ? (
+                <WorkerPanel live={live} latest={latest} />
+              ) : (
+                <LivePreview live={live} latest={latest} />
+              )}
               <div className="flex flex-col">
                 <h2 className="text-lg font-medium">Production</h2>
-                <p className="text-muted-foreground text-sm">What visitors see right now.</p>
+                <p className="text-muted-foreground text-sm">
+                  {s.type === "worker"
+                    ? "What is running right now."
+                    : "What visitors see right now."}
+                </p>
                 {watching && (
                   <p className="text-primary mt-3 flex items-center gap-2 text-sm">
                     <span className="bg-primary size-2 animate-pulse rounded-full" />
@@ -279,15 +325,17 @@ export function ServicePage() {
                 )}
                 <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-5">
                   <div className="col-span-2">
-                    <Detail label="URL">
-                      {live?.url ? (
+                    <Detail label={s.type === "worker" ? "Runs as" : "URL"}>
+                      {s.type === "worker" ? (
+                        <span>Background worker, no public URL</span>
+                      ) : live?.url ? (
                         <a
                           href={live.url}
                           target="_blank"
                           rel="noreferrer"
                           className="font-mono underline-offset-4 hover:underline"
                         >
-                          {live.url.replace("http://", "")}
+                          {hostOf(live.url)}
                         </a>
                       ) : (
                         <span className="text-muted-foreground">None yet</span>

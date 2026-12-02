@@ -1,10 +1,11 @@
 export type NewService = {
   name: string;
+  type: "web" | "worker";
   repository: string;
   branch: string;
   sourceDirectory: string;
-  port: number;
-  healthCheckPath: string;
+  port?: number;
+  healthCheckPath?: string;
   envVars: Record<string, string>;
 };
 

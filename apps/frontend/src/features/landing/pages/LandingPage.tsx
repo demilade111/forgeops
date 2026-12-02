@@ -67,7 +67,7 @@ const timing: [string, number, number][] = [
 
 const serviceTypes: [typeof Globe, string, boolean][] = [
   [Globe, "Web service", true],
-  [ListEnd, "Background worker", false],
+  [ListEnd, "Background worker", true],
   [Clock, "Scheduled job", false],
 ];
 
@@ -313,7 +313,7 @@ export function LandingPage() {
         <Step
           n={1}
           title="Create a service"
-          text="Name it and pick what to run. Web services work today; background workers and scheduled jobs are next."
+          text="Name it and pick what to run. Web services and background workers work today; scheduled jobs are next."
         >
           <Stage>
             <Window title="sample-shop / new service">

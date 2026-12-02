@@ -30,6 +30,7 @@ export type Deployment = {
   service?: {
     id: string;
     name: string;
+    type: "web" | "worker";
     branch: string;
     repositoryFullName: string;
     project: { id: string; name: string };

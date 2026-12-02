@@ -110,6 +110,10 @@ export function projectsService(
     async updateService(id: string, organizationIds: string[], body: unknown) {
       const current = await findOwnedService(db, id, organizationIds);
       const { envVars, repository, ...fields } = parse(updateServiceBody, body);
+      if (current.type === "worker") {
+        delete fields.port;
+        delete fields.healthCheckPath;
+      }
       const data: Prisma.ServiceUncheckedUpdateInput = { ...fields };
 
       if (
