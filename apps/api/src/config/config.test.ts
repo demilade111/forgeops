@@ -17,6 +17,7 @@ it("applies defaults", () => {
     caddyAdminUrl: null,
     caddyHttpUrl: null,
     smtpUrl: null,
+    githubWebhookSecretPath: null,
     appUrl: "http://localhost:5173",
     appsBaseUrl: "http://localhost",
     github: null,

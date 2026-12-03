@@ -5,6 +5,8 @@ import { createRateLimits } from "./middleware/rate-limit.js";
 import { requireJson } from "./middleware/require-json.js";
 import { createAlertsRouter } from "./modules/alerts/routes/alerts.routes.js";
 import { createAuthRouter } from "./modules/auth/routes/auth.routes.js";
+import { createJobsRouter } from "./modules/jobs/routes/jobs.routes.js";
+import { createWebhooksRouter } from "./modules/github/routes/webhooks.routes.js";
 import { createDeploymentsRouter } from "./modules/deployments/routes/deployments.routes.js";
 import type { GitHubClient } from "./modules/github/clients/github.client.js";
 import { createGitHubRouter } from "./modules/github/routes/github.routes.js";
@@ -19,6 +21,7 @@ type AppOptions = {
   emailAlerts?: boolean;
   trustProxyHops?: number;
   rateLimits?: boolean;
+  webhookSecret?: string | null;
 };
 
 export function createApp({
@@ -30,12 +33,19 @@ export function createApp({
   emailAlerts = false,
   trustProxyHops = 0,
   rateLimits = true,
+  webhookSecret = null,
 }: AppOptions) {
   const app = express();
 
   app.disable("x-powered-by");
   app.set("trust proxy", trustProxyHops);
-  app.use(express.json());
+  app.use(
+    express.json({
+      verify: (req, _res, body) => {
+        (req as express.Request & { rawBody?: Buffer }).rawBody = body;
+      },
+    }),
+  );
 
   app.get("/health/live", (_req, res) => res.json({ status: "ok" }));
   app.get("/health/ready", async (_req, res) => {
@@ -54,9 +64,11 @@ export function createApp({
     app.post("/api/auth/login", limits.account);
   }
   app.use("/api", requireJson);
+  app.use("/api", createWebhooksRouter(db, webhookSecret));
   app.use("/api", createAuthRouter(db, { secureCookies }));
   app.use("/api", createGitHubRouter(db, github, { secureCookies }));
   app.use("/api", createDeploymentsRouter(db));
+  app.use("/api", createJobsRouter(db));
   app.use("/api", createProjectsRouter(db, github, encryptionKey));
   app.use("/api", createAlertsRouter(db, { encryptionKey, emailEnabled: emailAlerts }));
   app.use((_req, res) => {

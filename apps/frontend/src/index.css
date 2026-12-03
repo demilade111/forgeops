@@ -149,28 +149,6 @@
   pointer-events: none;
 }
 
-.grid-lines {
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-  background-size: 44px 44px;
-  pointer-events: none;
-}
-
-.grid-lines-light {
-  background-image:
-    linear-gradient(to right, rgba(40, 20, 120, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(40, 20, 120, 0.06) 1px, transparent 1px);
-  background-size: 44px 44px;
-  pointer-events: none;
-}
-
-.dark .grid-lines-light {
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

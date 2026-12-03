@@ -10,6 +10,7 @@ const stepNames: Record<string, string> = {
   run: "Start app",
   health: "Check health",
   route: "Go live",
+  release: "Activate schedule",
 };
 
 export async function raise(tx: Tx, data: Prisma.AlertUncheckedCreateInput) {
@@ -32,9 +33,12 @@ async function describe(tx: Tx, deploymentId: string) {
 
 export async function raiseDeployFailed(tx: Tx, deploymentId: string, step: string, error: string) {
   const { d, sha, where } = await describe(tx, deploymentId);
-  const what = { manual: "Deploy", rollback: "Rollback", auto_rollback: "Automatic rollback" }[
-    d.trigger
-  ];
+  const what = {
+    manual: "Deploy",
+    push: "Auto-deploy",
+    rollback: "Rollback",
+    auto_rollback: "Automatic rollback",
+  }[d.trigger];
   const liveBefore = await tx.deployment.findFirst({
     where: { serviceId: d.serviceId, status: "succeeded", id: { not: d.id } },
   });
