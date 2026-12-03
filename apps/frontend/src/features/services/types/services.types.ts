@@ -25,6 +25,7 @@ export type ServiceChanges = Partial<{
   port: number;
   healthCheckPath: string;
   schedule: string;
+  autoDeploy: boolean;
   envVars: Record<string, string | null>;
 }>;
 

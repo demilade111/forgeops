@@ -90,5 +90,9 @@ export const createServiceBody = z
   );
 
 export const updateServiceBody = z
-  .object({ ...serviceFields, envVars: envVarsOf(envValue.nullable()) })
+  .object({
+    ...serviceFields,
+    autoDeploy: z.boolean({ error: "Auto-deploy must be true or false" }),
+    envVars: envVarsOf(envValue.nullable()),
+  })
   .partial();

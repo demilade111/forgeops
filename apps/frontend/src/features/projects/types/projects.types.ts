@@ -12,6 +12,7 @@ export type Service = {
   port: number | null;
   healthCheckPath: string;
   schedule: string | null;
+  autoDeploy: boolean;
   envVarNames: string[];
   createdAt: string;
 };

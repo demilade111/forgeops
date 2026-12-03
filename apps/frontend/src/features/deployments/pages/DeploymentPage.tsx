@@ -90,7 +90,9 @@ export function DeploymentPage() {
           {service.name} in {service.project.name}, started {timeAgo(deployment.createdAt)}
           {deployment.triggeredBy
             ? ` by ${deployment.triggeredBy.email}`
-            : deployment.trigger === "auto_rollback" && " by ForgeOps"}
+            : deployment.trigger === "auto_rollback"
+              ? " by ForgeOps"
+              : deployment.trigger === "push" && " by a push to GitHub"}
         </p>
         {deployment.status === "succeeded" && liveId && liveId !== deployment.id && (
           <div className="mt-4 flex">

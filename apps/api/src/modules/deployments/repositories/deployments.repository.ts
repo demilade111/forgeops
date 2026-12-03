@@ -28,6 +28,7 @@ export const deploymentsRepository = (db: PrismaClient) => ({
     idempotencyKey: string,
     rollbackTo?: RollbackTarget,
     automatic = false,
+    pushedSha?: string,
   ) =>
     db.$transaction(async (tx) => {
       const [service] = await tx.$queryRaw<{ port: number; healthCheckPath: string }[]>`
@@ -39,11 +40,17 @@ export const deploymentsRepository = (db: PrismaClient) => ({
         data: {
           serviceId,
           activeServiceId: serviceId,
-          trigger: automatic ? "auto_rollback" : rollbackTo ? "rollback" : "manual",
+          trigger: automatic
+            ? "auto_rollback"
+            : rollbackTo
+              ? "rollback"
+              : pushedSha
+                ? "push"
+                : "manual",
           triggeredById,
           idempotencyKey,
           rollbackOfId: rollbackTo?.id,
-          commitSha: rollbackTo?.commitSha,
+          commitSha: rollbackTo?.commitSha ?? pushedSha,
           image: rollbackTo?.image,
           port: rollbackTo ? (rollbackTo.port ?? service.port) : service.port,
           healthCheckPath: rollbackTo

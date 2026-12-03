@@ -239,7 +239,7 @@ export function createDeploymentHandler(
 
     try {
       const plan =
-        deployment.trigger !== "manual"
+        deployment.trigger === "rollback" || deployment.trigger === "auto_rollback"
           ? steps.filter(([name]) => ["run", "health", "route", "release"].includes(name))
           : steps;
       for (const [index, [name, work]] of plan.entries()) {
@@ -267,7 +267,9 @@ export function createDeploymentHandler(
             url,
             log,
             watchUntil:
-              deployment.trigger === "manual" && !job ? new Date(Date.now() + watchMs) : undefined,
+              (deployment.trigger === "manual" || deployment.trigger === "push") && !job
+                ? new Date(Date.now() + watchMs)
+                : undefined,
           });
       }
     } finally {

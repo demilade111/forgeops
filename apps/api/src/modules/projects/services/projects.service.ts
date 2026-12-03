@@ -41,6 +41,7 @@ export function projectsService(
     port: service.port,
     healthCheckPath: service.healthCheckPath,
     schedule: service.schedule,
+    autoDeploy: service.autoDeploy,
     envVarNames: Object.keys(readEnv(service)).sort(),
     createdAt: service.createdAt,
     updatedAt: service.updatedAt,

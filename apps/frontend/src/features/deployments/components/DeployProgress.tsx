@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ExternalLink, X } from "lucide-react";
 import { Link } from "react-router";
-import { stepLabels } from "./DeploymentSteps";
+import { stepLabels, stepsFor } from "./DeploymentSteps";
 import { deploymentsApi } from "@/features/deployments/api/deployments.api";
 import type { Deployment } from "@/features/deployments/types/deployments.types";
 import { duration, shortSha } from "@/lib/format";
@@ -58,8 +58,12 @@ export function DeployProgress({
   }, [current?.log]);
 
   if (!deployment) return null;
+  const rollback = deployment.trigger === "rollback" || deployment.trigger === "auto_rollback";
+  const expected: readonly string[] = stepsFor[deployment.service?.type ?? "web"];
   const plan = stepLabels.filter(
-    ([name]) => deployment.trigger === "manual" || ["run", "health", "route"].includes(name),
+    ([name]) =>
+      expected.includes(name) &&
+      (!rollback || ["run", "health", "route", "release"].includes(name)),
   );
   const index = plan.findIndex(([name]) => name === current?.name);
   const label = plan[index]?.[1] ?? "Waiting for the worker";

@@ -31,6 +31,12 @@ import { duration, hostOf, shortSha, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useCrumbs } from "@/stores/crumbs.store";
 
+const triggerLabel = {
+  push: "Auto-deploy",
+  rollback: "Rollback",
+  auto_rollback: "Automatic rollback",
+};
+
 const active = (d: Deployment | null | undefined) =>
   d?.status === "queued" || d?.status === "running";
 
@@ -454,7 +460,7 @@ export function ServicePage() {
                           </span>
                           {d.trigger !== "manual" && (
                             <span className="bg-secondary text-primary rounded-full px-2 py-0.5 font-sans">
-                              {d.trigger === "auto_rollback" ? "Automatic rollback" : "Rollback"}
+                              {triggerLabel[d.trigger]}
                             </span>
                           )}
                           {d.failedAfterLive && (

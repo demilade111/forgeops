@@ -15,7 +15,7 @@ export const stepLabels = [
   ["release", "Activate schedule"],
 ] as const;
 
-const stepsFor = {
+export const stepsFor = {
   web: ["resolve-commit", "fetch-source", "build", "push", "run", "health", "route"],
   worker: ["resolve-commit", "fetch-source", "build", "push", "run", "health"],
   job: ["resolve-commit", "fetch-source", "build", "push", "release"],

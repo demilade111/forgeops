@@ -13,7 +13,7 @@ export type Deployment = {
   id: string;
   serviceId: string;
   status: DeploymentStatus;
-  trigger: "manual" | "rollback" | "auto_rollback";
+  trigger: "manual" | "push" | "rollback" | "auto_rollback";
   watchUntil: string | null;
   failedAfterLive: string | null;
   rollbackOfId: string | null;

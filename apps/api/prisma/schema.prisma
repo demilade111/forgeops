@@ -102,6 +102,7 @@ model Service {
   port               Int?
   healthCheckPath    String         @default("/health/ready")
   schedule           String?
+  autoDeploy         Boolean        @default(false)
   envVars            String
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
@@ -124,6 +125,7 @@ enum DeploymentStatus {
 
 enum DeploymentTrigger {
   manual
+  push
   rollback
   auto_rollback
 }
@@ -268,4 +270,9 @@ model JobRun {
   @@unique([serviceId, trigger, scheduledFor])
   @@index([status, createdAt])
   @@index([serviceId, createdAt])
+}
+
+model WebhookDelivery {
+  id         String   @id
+  receivedAt DateTime @default(now())
 }
