@@ -135,11 +135,12 @@ Set `ENCRYPTION_KEY_PATH` in `apps/api/.env` to the full path of that key file. 
 the `GITHUB_APP_*` and `GITHUB_CLIENT_*` values from your own GitHub App. Keep key files outside the repo and put
 only their paths in `.env`.
 
-Then, in three terminals (run `nvm use` in each):
+Start the worker in Docker (it needs Caddy's private admin API and the Docker socket), then the API and the
+dashboard in two terminals (run `nvm use` in each):
 
 ```bash
+docker compose up -d --build worker
 pnpm --filter @forgeops/api dev
-pnpm --filter @forgeops/api worker
 pnpm --filter @forgeops/frontend dev
 ```
 
