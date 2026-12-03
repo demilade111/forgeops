@@ -21,6 +21,7 @@ const schema = z.object({
   GITHUB_APP_PRIVATE_KEY_PATH: z.string().min(1).optional(),
   GITHUB_CLIENT_ID: z.string().min(1).optional(),
   GITHUB_CLIENT_SECRET_PATH: z.string().min(1).optional(),
+  GITHUB_WEBHOOK_SECRET_PATH: z.string().min(1).optional(),
 });
 
 type Env = z.infer<typeof schema>;
@@ -61,6 +62,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     caddyAdminUrl: c.CADDY_ADMIN_URL?.replace(/\/+$/, "") ?? null,
     caddyHttpUrl: c.CADDY_HTTP_URL?.replace(/\/+$/, "") ?? null,
     smtpUrl: c.SMTP_URL ?? null,
+    githubWebhookSecretPath: c.GITHUB_WEBHOOK_SECRET_PATH ?? null,
     appUrl: c.APP_URL.replace(/\/+$/, ""),
     appsBaseUrl: c.APPS_BASE_URL.replace(/\/+$/, ""),
     github: hasApp

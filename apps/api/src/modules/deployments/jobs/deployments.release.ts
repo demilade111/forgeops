@@ -187,10 +187,13 @@ export async function waitUntilHealthy(check: HealthCheck) {
   }
 }
 
-export type LiveCheck = Omit<HealthCheck, "timeoutMs" | "intervalMs">;
+export type LiveCheck = Omit<HealthCheck, "timeoutMs" | "intervalMs" | "port"> & {
+  port: number | null;
+};
 
 export async function checkLive({ adminUrl, httpUrl, id, container, port, path }: LiveCheck) {
   if (!(await stillRunning(container))) return { crashed: true, detail: "it stopped" };
+  if (port === null) return null;
   const routeId = `watch-${id}`;
   const host = `${routeId}.forgeops.internal`;
   await routeTo(adminUrl, routeId, host, `${container}:${port}`, true);

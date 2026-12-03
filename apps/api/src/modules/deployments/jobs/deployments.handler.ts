@@ -35,6 +35,7 @@ type Options = {
   timeouts?: { build: number; push: number };
   health?: { timeoutMs: number; intervalMs: number };
   startupMs?: number;
+  workerSettleMs?: number;
   watchMs?: number;
 };
 
@@ -51,6 +52,7 @@ export function createDeploymentHandler(
     timeouts = { build: 15 * 60_000, push: 5 * 60_000 },
     health = { timeoutMs: 60_000, intervalMs: 1000 },
     startupMs = 3000,
+    workerSettleMs = 10_000,
     watchMs = 5 * 60_000,
   }: Options,
 ) {
@@ -102,12 +104,33 @@ export function createDeploymentHandler(
     const dir = workspace(deploymentId);
     const container = `fo-${deploymentId}`;
     const host = `${service.name}.${service.project.name}.${apps.hostname}`;
-    const url = `${apps.protocol}//${host}`;
+    const worker = service.type === "worker";
+    const job = service.type === "job";
+    const url = worker || job ? undefined : `${apps.protocol}//${host}`;
     let commitSha = deployment.commitSha;
     let installationId = 0;
     let context = "";
     let image = deployment.image ?? "";
     const port = deployment.port ?? service.port;
+
+    const runStep: [string, () => Promise<string | void>] = [
+      "run",
+      async () => {
+        let env: Record<string, string>;
+        try {
+          env = JSON.parse(decrypt(encryptionKey, service.envVars));
+        } catch {
+          throw new StepFailure("Could not read the service's env vars");
+        }
+        await startContainer(container, image, service.id, env, dir);
+        try {
+          return await waitUntilStarted(container, startupMs);
+        } catch (error) {
+          await run("docker", ["rm", "-f", container], 60_000);
+          throw error;
+        }
+      },
+    ];
 
     const steps: [string, () => Promise<string | void>][] = [
       [
@@ -151,61 +174,73 @@ export function createDeploymentHandler(
           return log;
         },
       ],
-      [
-        "run",
-        async () => {
-          let env: Record<string, string>;
-          try {
-            env = JSON.parse(decrypt(encryptionKey, service.envVars));
-          } catch {
-            throw new StepFailure("Could not read the service's env vars");
-          }
-          await startContainer(container, image, service.id, env, dir);
-          try {
-            return await waitUntilStarted(container, startupMs);
-          } catch (error) {
-            await run("docker", ["rm", "-f", container], 60_000);
-            throw error;
-          }
-        },
-      ],
-      [
-        "health",
-        async () => {
-          try {
-            return await waitUntilHealthy({
-              ...health,
-              adminUrl: caddyAdminUrl,
-              httpUrl: caddyHttpUrl,
-              id: deploymentId,
-              container,
-              port,
-              path: deployment.healthCheckPath ?? service.healthCheckPath,
-            });
-          } catch (error) {
-            await run("docker", ["rm", "-f", container], 60_000);
-            throw error;
-          }
-        },
-      ],
-      [
-        "route",
-        async () => {
-          try {
-            await routeTo(caddyAdminUrl, `svc-${service.id}`, host, `${container}:${port}`);
-          } catch (error) {
-            await run("docker", ["rm", "-f", container], 60_000);
-            throw error;
-          }
-          await removeContainers(service.id, container).catch((error) => console.error(error));
-        },
-      ],
+      ...(job ? jobRelease() : [runStep, ...(worker ? workerRelease() : webRelease())]),
     ];
+
+    function jobRelease(): [string, () => Promise<string | void>][] {
+      return [
+        ["release", async () => `Runs on schedule ${service.schedule} (UTC) using this image`],
+      ];
+    }
+
+    function workerRelease(): [string, () => Promise<string | void>][] {
+      return [
+        [
+          "health",
+          async () => {
+            try {
+              const log = await waitUntilStarted(container, workerSettleMs);
+              await removeContainers(service.id, container).catch((error) => console.error(error));
+              return log;
+            } catch (error) {
+              await run("docker", ["rm", "-f", container], 60_000);
+              throw error;
+            }
+          },
+        ],
+      ];
+    }
+
+    function webRelease(): [string, () => Promise<string | void>][] {
+      return [
+        [
+          "health",
+          async () => {
+            try {
+              return await waitUntilHealthy({
+                ...health,
+                adminUrl: caddyAdminUrl,
+                httpUrl: caddyHttpUrl,
+                id: deploymentId,
+                container,
+                port: port!,
+                path: deployment.healthCheckPath ?? service.healthCheckPath,
+              });
+            } catch (error) {
+              await run("docker", ["rm", "-f", container], 60_000);
+              throw error;
+            }
+          },
+        ],
+        [
+          "route",
+          async () => {
+            try {
+              await routeTo(caddyAdminUrl, `svc-${service.id}`, host, `${container}:${port!}`);
+            } catch (error) {
+              await run("docker", ["rm", "-f", container], 60_000);
+              throw error;
+            }
+            await removeContainers(service.id, container).catch((error) => console.error(error));
+          },
+        ],
+      ];
+    }
 
     try {
       const plan =
-        deployment.trigger !== "manual"
-          ? steps.filter(([name]) => ["run", "health", "route"].includes(name))
+        deployment.trigger === "rollback" || deployment.trigger === "auto_rollback"
+          ? steps.filter(([name]) => ["run", "health", "route", "release"].includes(name))
           : steps;
       for (const [index, [name, work]] of plan.entries()) {
         await repo.startStep(deploymentId, name);
@@ -232,7 +267,9 @@ export function createDeploymentHandler(
             url,
             log,
             watchUntil:
-              deployment.trigger === "manual" ? new Date(Date.now() + watchMs) : undefined,
+              (deployment.trigger === "manual" || deployment.trigger === "push") && !job
+                ? new Date(Date.now() + watchMs)
+                : undefined,
           });
       }
     } finally {

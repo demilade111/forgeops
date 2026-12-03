@@ -12,11 +12,18 @@ export const stepLabels = [
   ["run", "Start app"],
   ["health", "Check health"],
   ["route", "Go live"],
+  ["release", "Activate schedule"],
 ] as const;
+
+export const stepsFor = {
+  web: ["resolve-commit", "fetch-source", "build", "push", "run", "health", "route"],
+  worker: ["resolve-commit", "fetch-source", "build", "push", "run", "health"],
+  job: ["resolve-commit", "fetch-source", "build", "push", "release"],
+} as const;
 
 const outcomes = [
   ["Build", ["resolve-commit", "fetch-source", "build", "push"]],
-  ["Rollout", ["run", "route"]],
+  ["Rollout", ["run", "route", "release"]],
   ["Health", ["health"]],
 ] as const;
 
@@ -33,6 +40,8 @@ const ms = (iso: string | null) => (iso ? new Date(iso).getTime() : Date.now());
 
 export function DeploymentSteps({ deployment }: { deployment: Deployment }) {
   const [open, setOpen] = useState<string | null>(null);
+  const expected: readonly string[] = stepsFor[deployment.service?.type ?? "web"];
+  const shown = stepLabels.filter(([name]) => expected.includes(name));
   const steps = deployment.steps ?? [];
   const finished = deployment.status === "failed" || deployment.status === "succeeded";
   const start = Math.min(...steps.map((s) => ms(s.startedAt)), ms(deployment.startedAt));
@@ -52,7 +61,9 @@ export function DeploymentSteps({ deployment }: { deployment: Deployment }) {
     <div>
       <div className="flex flex-wrap gap-2 border-b px-5 py-3">
         {outcomes.map(([label, names]) => {
-          const state = outcomeOf(names);
+          const own = names.filter((n) => expected.includes(n));
+          if (own.length === 0) return null;
+          const state = outcomeOf(own);
           return (
             <span
               key={label}
@@ -72,7 +83,7 @@ export function DeploymentSteps({ deployment }: { deployment: Deployment }) {
         })}
       </div>
       <ol className="divide-y">
-        {stepLabels.map(([name, label]) => {
+        {shown.map(([name, label]) => {
           const step = steps.find((s) => s.name === name);
           const state = step?.status ?? "waiting";
           const expanded = open === name && !!step?.log;

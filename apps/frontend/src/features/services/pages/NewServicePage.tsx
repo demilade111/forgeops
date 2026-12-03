@@ -1,15 +1,17 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Loader2, Plus, X } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Clock, Cog, Globe, Loader2, Plus, X, type LucideIcon } from "lucide-react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { githubApi } from "@/features/github";
 import { projectsApi } from "@/features/projects";
 import { servicesApi } from "@/features/services/api/services.api";
+import { SchedulePicker } from "@/features/services/components/SchedulePicker";
 import type { NewService } from "@/features/services/types/services.types";
 import { useLoad } from "@/hooks/useLoad";
 import { useRequest } from "@/hooks/useRequest";
+import { cn } from "@/lib/utils";
 import { useCrumbs } from "@/stores/crumbs.store";
 
 const select =
@@ -35,9 +37,65 @@ function Field({
   );
 }
 
+type Kind = NewService["type"];
+
+const kinds: { type: Kind; icon: LucideIcon; title: string; text: string }[] = [
+  {
+    type: "web",
+    icon: Globe,
+    title: "Web service",
+    text: "An app that answers HTTP requests, with its own HTTPS URL.",
+  },
+  {
+    type: "worker",
+    icon: Cog,
+    title: "Background worker",
+    text: "A long-running process with no URL, like a queue consumer.",
+  },
+  {
+    type: "job",
+    icon: Clock,
+    title: "Scheduled job",
+    text: "A command that runs on a schedule, then exits.",
+  },
+];
+
+function KindPicker({ value, onChange }: { value: Kind; onChange: (kind: Kind) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Service type" className="grid gap-3 sm:grid-cols-3">
+      {kinds.map(({ type, icon: Icon, title, text }) => {
+        const selected = value === type;
+        return (
+          <button
+            key={type}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => onChange(type)}
+            className={cn(
+              "bg-card flex flex-col gap-2 rounded-lg border p-4 text-left transition-colors",
+              selected ? "border-primary ring-primary/20 ring-3" : "hover:border-foreground/30",
+            )}
+          >
+            <span className="flex items-center gap-2 text-sm font-medium">
+              <Icon className="text-muted-foreground size-4" />
+              {title}
+            </span>
+            <span className="text-muted-foreground text-xs leading-relaxed">{text}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function NewServicePage({ organizationId }: { organizationId: string }) {
   const { projectId = "" } = useParams();
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const kind: Kind = kinds.find((k) => k.type === params.get("type"))?.type ?? "web";
+  const [schedule, setSchedule] = useState("0 3 * * *");
+  const web = kind === "web";
   const github = useLoad(() => githubApi.getGitHubStatus(organizationId), [organizationId]);
   const [repository, setRepository] = useState("");
   const [branch, setBranch] = useState("");
@@ -67,11 +125,15 @@ export function NewServicePage({ organizationId }: { organizationId: string }) {
     const form = new FormData(event.currentTarget);
     create.send({
       name: String(form.get("name")).trim(),
+      type: kind,
       repository,
       branch: branch.trim(),
       sourceDirectory: String(form.get("sourceDirectory")).trim(),
-      port: Number(form.get("port")),
-      healthCheckPath: String(form.get("healthCheckPath")).trim(),
+      ...(web && {
+        port: Number(form.get("port")),
+        healthCheckPath: String(form.get("healthCheckPath")).trim(),
+      }),
+      ...(kind === "job" && { schedule: schedule.trim() }),
       envVars: Object.fromEntries(env.filter(([key]) => key.trim())),
     });
   }
@@ -85,11 +147,16 @@ export function NewServicePage({ organizationId }: { organizationId: string }) {
         >
           Back to project
         </Link>
-        <h1 className="mt-1 text-3xl font-medium tracking-[-0.03em]">Add a web service</h1>
+        <h1 className="mt-1 text-3xl font-medium tracking-[-0.03em]">Add a service</h1>
         <p className="text-muted-foreground mt-1">
           ForgeOps checks the repository, branch and Dockerfile with GitHub before saving.
         </p>
       </div>
+
+      <KindPicker
+        value={kind}
+        onChange={(next) => setParams(next === "web" ? {} : { type: next }, { replace: true })}
+      />
 
       {github.data && !github.data.connected && (
         <p className="rounded-lg border px-5 py-4 text-sm">
@@ -103,7 +170,10 @@ export function NewServicePage({ organizationId }: { organizationId: string }) {
 
       <form onSubmit={submit} className="divide-y rounded-lg border">
         <div className="space-y-6 p-6">
-          <Field label="Name" hint="Lowercase letters, numbers and dashes. Part of the URL.">
+          <Field
+            label="Name"
+            hint={`Lowercase letters, numbers and dashes.${web ? " Part of the URL." : ""}`}
+          >
             <Input name="name" placeholder="api" className="h-9 font-mono" required />
           </Field>
           <Field
@@ -159,23 +229,45 @@ export function NewServicePage({ organizationId }: { organizationId: string }) {
               className="h-9 font-mono"
             />
           </Field>
-          <Field label="Port" hint="The port your app listens on.">
-            <Input
-              name="port"
-              type="number"
-              min={1}
-              max={65535}
-              placeholder="8080"
-              className="h-9 max-w-32 font-mono"
-              required
-            />
-          </Field>
-          <Field
-            label="Health check path"
-            hint="We call this path on your app before sending it traffic. Leave empty to accept any response."
-          >
-            <Input name="healthCheckPath" defaultValue="/health/ready" className="h-9 font-mono" />
-          </Field>
+          {web && (
+            <>
+              <Field label="Port" hint="The port your app listens on.">
+                <Input
+                  name="port"
+                  type="number"
+                  min={1}
+                  max={65535}
+                  placeholder="8080"
+                  className="h-9 max-w-32 font-mono"
+                  required
+                />
+              </Field>
+              <Field
+                label="Health check path"
+                hint="We call this path on your app before sending it traffic. Leave empty to accept any response."
+              >
+                <Input
+                  name="healthCheckPath"
+                  defaultValue="/health/ready"
+                  className="h-9 font-mono"
+                />
+              </Field>
+            </>
+          )}
+          {kind === "job" && (
+            <Field
+              label="Schedule"
+              hint="When the job runs, in UTC. Each run starts your Dockerfile's command and waits for it to exit."
+            >
+              <SchedulePicker value={schedule} onChange={setSchedule} />
+            </Field>
+          )}
+          {kind === "worker" && (
+            <p className="text-muted-foreground rounded-md border border-dashed px-4 py-3 text-xs leading-relaxed">
+              No port or health check needed. ForgeOps runs your Dockerfile&apos;s command and
+              counts the worker healthy while it keeps running.
+            </p>
+          )}
         </div>
         <div className="space-y-4 p-6">
           <Field

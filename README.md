@@ -87,6 +87,9 @@ and still break later.
 - Accounts, organisations and projects; every request is checked against the user's organisation
 - GitHub App integration: pick a repository and branch, deploy any commit
 - Web services with their own HTTPS URL
+- Background workers: long-running processes with no URL, watched for crashes and rolled back like web services
+- Scheduled jobs: a cron schedule in UTC, a run history with each run's output and exit code, and Run now
+- Auto-deploy on push: a signed GitHub webhook deploys the exact pushed commit, ignoring repeated deliveries
 - Per-deploy step logs, app logs, CPU and memory metrics
 - Manual and automatic rollback
 - Environment variables encrypted with AES-256-GCM

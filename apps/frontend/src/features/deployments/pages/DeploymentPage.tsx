@@ -6,7 +6,7 @@ import { DeploymentSteps } from "@/features/deployments/components/DeploymentSte
 import { RollbackButton } from "@/features/deployments/components/RollbackButton";
 import { StatusBadge } from "@/features/deployments/components/StatusBadge";
 import type { Deployment } from "@/features/deployments/types/deployments.types";
-import { duration, shortSha, timeAgo } from "@/lib/format";
+import { duration, hostOf, shortSha, timeAgo } from "@/lib/format";
 import { useCrumbs } from "@/stores/crumbs.store";
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -90,7 +90,9 @@ export function DeploymentPage() {
           {service.name} in {service.project.name}, started {timeAgo(deployment.createdAt)}
           {deployment.triggeredBy
             ? ` by ${deployment.triggeredBy.email}`
-            : deployment.trigger === "auto_rollback" && " by ForgeOps"}
+            : deployment.trigger === "auto_rollback"
+              ? " by ForgeOps"
+              : deployment.trigger === "push" && " by a push to GitHub"}
         </p>
         {deployment.status === "succeeded" && liveId && liveId !== deployment.id && (
           <div className="mt-4 flex">
@@ -147,7 +149,7 @@ export function DeploymentPage() {
                 rel="noreferrer"
                 className="font-mono underline-offset-4 hover:underline"
               >
-                {deployment.url.replace("http://", "")}
+                {hostOf(deployment.url)}
               </a>
             ) : (
               <span className="text-muted-foreground">Not live</span>
